@@ -1,8 +1,8 @@
 {
     "name": "com.tayx.graphy",
-    "version": "3.0.5",
-    "displayName": "Graphy - Ultimate FPS Counter",
-    "description": "Graphy is the ultimate, easy to use, feature packed FPS Counter, stats monitor and debugger for your Unity project.",
+    "version": "3.1.0-pko.1",
+    "displayName": "Graphy - Ultimate FPS Counter (pko fork)",
+    "description": "Graphy is the ultimate, easy to use, feature packed FPS Counter, stats monitor and debugger for your Unity project. This fork adds a generic custom-metric API.",
     "unity": "2019.4",
     "license": "MIT",
     "keywords": [
@@ -13,8 +13,8 @@
         "graphy"
     ],
     "author": {
-	    "name": "Martin Pane",
-	    "email": "martintayx@gmail.com",
-	    "url": "https://twitter.com/martinTayx"
-  	}
+        "name": "Martin Pane",
+        "email": "martintayx@gmail.com",
+        "url": "https://twitter.com/martinTayx"
+    }
 }
