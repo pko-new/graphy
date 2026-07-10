@@ -12,8 +12,10 @@
  * -------------------------------------*/
 
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using Tayx.Graphy.Audio;
+using Tayx.Graphy.Custom;
 using Tayx.Graphy.Fps;
 using Tayx.Graphy.Ram;
 using Tayx.Graphy.Utils;
@@ -198,6 +200,8 @@ namespace Tayx.Graphy
         private G_RamManager m_ramManager = null;
         private G_AudioManager m_audioManager = null;
         private G_AdvancedData m_advancedData = null;
+        private G_CustomMetricManager m_customMetricManager = null;
+        private readonly List<G_CustomMetric> m_pendingCustomMetrics = new List<G_CustomMetric>();
 
         private G_FpsMonitor m_fpsMonitor = null;
         private G_RamMonitor m_ramMonitor = null;
@@ -220,6 +224,12 @@ namespace Tayx.Graphy
         }
 
         public bool EnableOnStartup => m_enableOnStartup;
+
+        public bool EnableHotkeys
+        {
+            get => m_enableHotkeys;
+            set => m_enableHotkeys = value;
+        }
 
         public bool KeepAlive => m_keepAlive;
 
@@ -252,6 +262,25 @@ namespace Tayx.Graphy
                 m_fpsManager.SetPosition( m_graphModulePosition, m_graphModuleOffset );
                 m_ramManager.SetPosition( m_graphModulePosition, m_graphModuleOffset );
                 m_audioManager.SetPosition( m_graphModulePosition, m_graphModuleOffset );
+                if( m_customMetricManager != null )
+                    m_customMetricManager.SetPosition( m_graphModulePosition, m_graphModuleOffset );
+            }
+        }
+
+        public Vector2 GraphModuleOffset
+        {
+            get => m_graphModuleOffset;
+            set
+            {
+                m_graphModuleOffset = value;
+                if( m_fpsManager != null )
+                    m_fpsManager.SetPosition( m_graphModulePosition, m_graphModuleOffset );
+                if( m_ramManager != null )
+                    m_ramManager.SetPosition( m_graphModulePosition, m_graphModuleOffset );
+                if( m_audioManager != null )
+                    m_audioManager.SetPosition( m_graphModulePosition, m_graphModuleOffset );
+                if( m_customMetricManager != null )
+                    m_customMetricManager.SetPosition( m_graphModulePosition, m_graphModuleOffset );
             }
         }
 
@@ -589,6 +618,8 @@ namespace Tayx.Graphy
                     m_ramManager.SetPosition( modulePosition, m_graphModuleOffset );
                     m_fpsManager.SetPosition( modulePosition, m_graphModuleOffset );
                     m_audioManager.SetPosition( modulePosition, m_graphModuleOffset );
+                    if( m_customMetricManager != null )
+                        m_customMetricManager.SetPosition( modulePosition, m_graphModuleOffset );
                     break;
 
                 case ModuleType.ADVANCED:
@@ -804,6 +835,17 @@ namespace Tayx.Graphy
             m_audioManager.SetState( m_audioModuleState );
             m_advancedData.SetState( m_advancedModuleState );
 
+            // Custom metrics container — created on demand alongside the other modules.
+            // Lives as a sibling under the GraphyManager root so it picks up the canvas.
+            EnsureCustomMetricManager();
+
+            // Flush any metrics that were registered before Init() ran.
+            for( int i = 0; i < m_pendingCustomMetrics.Count; i++ )
+            {
+                m_customMetricManager.Register( m_pendingCustomMetrics[i] );
+            }
+            m_pendingCustomMetrics.Clear();
+
             if( !m_enableOnStartup )
             {
                 ToggleActive();
@@ -813,6 +855,46 @@ namespace Tayx.Graphy
             }
 
             m_initialized = true;
+        }
+
+        private void EnsureCustomMetricManager()
+        {
+            if( m_customMetricManager != null ) return;
+            Shader shader = Shader.Find( "Graphy/Graph Standard" );
+            TMPro.TMP_FontAsset font = TMPro.TMP_Settings.defaultFontAsset;
+            m_customMetricManager = G_CustomMetricManager.CreateUnder(
+                this, transform, shader, font );
+            m_customMetricManager.SetPosition( m_graphModulePosition, m_graphModuleOffset );
+        }
+
+        /// <summary>
+        /// Register a custom metric. Safe to call before <c>Start</c> — pending metrics
+        /// are flushed once Graphy initializes. Returns true if the metric was added,
+        /// false if a metric with the same Label is already registered.
+        /// </summary>
+        public bool RegisterMetric( G_CustomMetric metric )
+        {
+            if( metric == null ) return false;
+            if( m_customMetricManager == null )
+            {
+                m_pendingCustomMetrics.Add( metric );
+                return true;
+            }
+            return m_customMetricManager.Register( metric );
+        }
+
+        /// <summary>
+        /// Remove a custom metric by its Label. Returns true if removed.
+        /// </summary>
+        public bool UnregisterMetric( string label )
+        {
+            if( string.IsNullOrEmpty( label ) ) return false;
+            if( m_customMetricManager == null )
+            {
+                int n = m_pendingCustomMetrics.RemoveAll( m => m.Label == label );
+                return n > 0;
+            }
+            return m_customMetricManager.Unregister( label );
         }
 
         // AMW
